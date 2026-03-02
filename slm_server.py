@@ -1,6 +1,7 @@
 import os
 import uvicorn
 import re
+import asyncio
 from fastapi import FastAPI
 from pydantic import BaseModel
 from together import Together
@@ -114,7 +115,7 @@ async def chat_endpoint(req: ChatRequest):
     # 2. Address
     addr_info = get_address(req.question)
 
-    # 3. AI Call
+    # 3. AI Call (non-blocking async)
     context = f"""
     HISTORY: {req.chat_history}
     OFFICIAL ADDRESS DATA: {addr_info}
@@ -122,7 +123,9 @@ async def chat_endpoint(req: ChatRequest):
     """
 
     try:
-        res = client.chat.completions.create(
+        # Run the blocking Together AI call in a thread pool executor
+        res = await asyncio.to_thread(
+            client.chat.completions.create,
             model=MODEL_ID,
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": context}],
             temperature=0.6,
